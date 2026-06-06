@@ -187,6 +187,7 @@ target_link_libraries(MEGAsync
     Qt6::StateMachine
 )
 
+
 ## Adjust compilation flags for warnings and errors ##
 target_platform_compile_options(
     TARGET MEGAsync
