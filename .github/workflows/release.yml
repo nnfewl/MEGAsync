@@ -123,8 +123,7 @@ jobs:
       - name: Install dependencies
         run: |
           pacman -Syu --noconfirm \
-            git cmake qt5-base qt5-tools qt5-svg qt5-x11extras \
-            qt5-declarative qt5-quickcontrols qt5-quickcontrols2 \
+            git cmake qt6-base qt6-tools qt6-svg qt6-declarative qt6-scxml \
             crypto++ curl libsodium libuv libmediainfo libzen \
             icu sqlite openssl zlib
 

@@ -21,15 +21,14 @@ depends=('crypto++'
          'libxcb'
          'libzen'
          'openssl'
-         'qt5-base'
-         'qt5-declarative'
-         'qt5-graphicaleffects'
-         'qt5-quickcontrols'
-         'qt5-quickcontrols2'
-         'qt5-svg'
-         'qt5-x11extras'
          'sqlite'
          'zlib')
+if (( ${pkgver%%.*} >= 7 )); then
+    depends+=('qt6-base' 'qt6-declarative' 'qt6-scxml' 'qt6-svg')
+else
+    depends+=('qt5-base' 'qt5-declarative' 'qt5-graphicaleffects'
+              'qt5-quickcontrols' 'qt5-quickcontrols2' 'qt5-svg' 'qt5-x11extras')
+fi
 optdepends=('xdg-desktop-portal: follow the desktop color scheme (using dbus)'
             'glib2: follow the desktop color scheme (using gsettings)')
 source=("https://github.com/nnfewl/MEGAsync/releases/download/linux-v${pkgver}/megasync-${pkgver}-arch.tar.zst")
