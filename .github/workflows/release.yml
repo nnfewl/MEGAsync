@@ -9,6 +9,10 @@ on:
         description: 'Rebuild even if release exists'
         type: boolean
         default: false
+      verify_only:
+        description: 'Sync, build and verify the artifact without publishing or pruning releases'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -38,7 +42,7 @@ jobs:
         id: detect
         env:
           GH_TOKEN: ${{ github.token }}
-          FORCE_REBUILD: ${{ inputs.force_rebuild || 'false' }}
+          FORCE_REBUILD: ${{ inputs.force_rebuild || inputs.verify_only || 'false' }}
         run: bash scripts/detect-upstream.sh
       - name: Summary
         run: |
@@ -110,6 +114,12 @@ jobs:
             exit 1
           fi
 
+      # Upstream tracks this unused gitlink without a .gitmodules entry.
+      # Remove it only from the runner's index after the branch push.
+      - name: Exclude unregistered design assets from checkout cleanup
+        if: always()
+        run: git rm --cached --ignore-unmatch -- src/DesignTokensImporter/megadesignassets
+
   # -------------------------------------------------------------------
   # build-arch: Arch Linux container build
   # -------------------------------------------------------------------
@@ -144,6 +154,8 @@ jobs:
         working-directory: build-src
         run: |
           git config --global --add safe.directory "$(pwd)"
+          # Keep checkout cleanup from traversing the same unregistered gitlink.
+          git rm --cached --ignore-unmatch -- src/DesignTokensImporter/megadesignassets
           git submodule init src/MEGASync/mega
           git submodule update --depth=1 src/MEGASync/mega
 
@@ -185,7 +197,7 @@ jobs:
             -DUSE_FREEIMAGE:BOOL='OFF' \
             -DUSE_PDFIUM:BOOL='OFF' \
             -Wno-dev
-          cmake --build build --target MEGAsync
+          cmake --build build --target MEGAsync --parallel 4
 
       - name: Package artifact
         working-directory: build-src
@@ -197,7 +209,7 @@ jobs:
           rm -df staging/opt/megasync/lib staging/opt/megasync staging/opt
           tar -C staging -cf "megasync-${UPSTREAM_VERSION}-arch.tar.zst" --zstd .
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: megasync-arch-${{ needs.detect-upstream.outputs.upstream-version }}
           path: build-src/megasync-${{ needs.detect-upstream.outputs.upstream-version }}-arch.tar.zst
@@ -213,12 +225,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           name: megasync-arch-${{ needs.detect-upstream.outputs.upstream-version }}
           path: artifacts/
 
+      - name: Verify downloaded archive
+        env:
+          UPSTREAM_VERSION: ${{ needs.detect-upstream.outputs.upstream-version }}
+        run: tar -tf "artifacts/megasync-${UPSTREAM_VERSION}-arch.tar.zst" ./usr/bin/megasync
+
       - name: Create GitHub release
+        if: ${{ !inputs.verify_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           UPSTREAM_VERSION: ${{ needs.detect-upstream.outputs.upstream-version }}
@@ -254,6 +272,7 @@ jobs:
             artifacts/megasync-${UPSTREAM_VERSION}-arch.tar.zst
 
       - name: Update PKGBUILD version
+        if: ${{ !inputs.verify_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           UPSTREAM_VERSION: ${{ needs.detect-upstream.outputs.upstream-version }}
@@ -269,7 +288,7 @@ jobs:
   # -------------------------------------------------------------------
   cleanup:
     needs: [release]
-    if: always() && needs.release.result == 'success'
+    if: always() && needs.release.result == 'success' && !inputs.verify_only
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
